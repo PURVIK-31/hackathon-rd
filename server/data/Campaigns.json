@@ -65,5 +65,51 @@
     },
     "createdAt": "2026-03-10T09:46:07.766Z",
     "updatedAt": "2026-03-10T09:46:11.464Z"
+  },
+  {
+    "campaignId": "campaign-1773136737021-cnc16jph6",
+    "userId": "user-1773136447084-24i0s4vli",
+    "name": "Hackathon Campaign",
+    "description": "A campaign for the hackathon.",
+    "platforms": [
+      "Instagram"
+    ],
+    "goal": "",
+    "status": "draft",
+    "targetAudience": "",
+    "budget": null,
+    "startDate": null,
+    "endDate": null,
+    "metrics": {
+      "impressions": 0,
+      "engagement": 0,
+      "clicks": 0,
+      "conversions": 0
+    },
+    "createdAt": "2026-03-10T09:58:57.021Z",
+    "updatedAt": "2026-03-10T09:58:57.021Z"
+  },
+  {
+    "campaignId": "campaign-1773137526068-x3nj4ybo4",
+    "userId": "user-1773131331241-gybwls1c1",
+    "name": "first product launch",
+    "description": "",
+    "platforms": [
+      "LinkedIn"
+    ],
+    "goal": "Engagement",
+    "status": "draft",
+    "targetAudience": "tech, students",
+    "budget": null,
+    "startDate": "2026-03-10",
+    "endDate": "2026-03-20",
+    "metrics": {
+      "impressions": 0,
+      "engagement": 0,
+      "clicks": 0,
+      "conversions": 0
+    },
+    "createdAt": "2026-03-10T10:12:06.068Z",
+    "updatedAt": "2026-03-10T10:12:06.068Z"
   }
 ]

@@ -22,5 +22,53 @@
     "isActive": true,
     "createdAt": "2026-03-10T08:28:51.241Z",
     "updatedAt": "2026-03-10T08:28:51.241Z"
+  },
+  {
+    "userId": "user-1773136319735-borlqlqh5",
+    "name": "Test User",
+    "email": "test@example.com",
+    "password": "$2b$10$DqnxRcxHiyLgw0gtE6xDFuzQRXkrTVd0k1zKCNMjifn0CmtIs7c4W",
+    "username": "test",
+    "bio": "",
+    "profileImage": null,
+    "company": "",
+    "location": "",
+    "website": "",
+    "products": [],
+    "socialLinks": {
+      "twitter": "",
+      "linkedin": "",
+      "github": "",
+      "instagram": ""
+    },
+    "role": "user",
+    "isVerified": false,
+    "isActive": true,
+    "createdAt": "2026-03-10T09:51:59.735Z",
+    "updatedAt": "2026-03-10T09:51:59.735Z"
+  },
+  {
+    "userId": "user-1773136447084-24i0s4vli",
+    "name": "Purvik",
+    "email": "purvik@test.com",
+    "password": "$2b$10$6bbrnVdgkVK2rwknCwmdAOjzB28elV5jc98bTuKp2uics61I4ns3W",
+    "username": "purvik",
+    "bio": "",
+    "profileImage": null,
+    "company": "",
+    "location": "",
+    "website": "",
+    "products": [],
+    "socialLinks": {
+      "twitter": "",
+      "linkedin": "",
+      "github": "",
+      "instagram": ""
+    },
+    "role": "user",
+    "isVerified": false,
+    "isActive": true,
+    "createdAt": "2026-03-10T09:54:07.084Z",
+    "updatedAt": "2026-03-10T09:54:07.084Z"
   }
 ]
