@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 
 const PLATFORM_COLORS = {
@@ -16,6 +15,21 @@ const PLATFORM_COLORS = {
   youtube: 'bg-red-500/20 text-red-400 border-red-500/30',
 };
 
+const PLATFORM_ICONS = {
+  instagram: '📸', Instagram: '📸',
+  facebook: '👥', Facebook: '👥',
+  linkedin: '💼', LinkedIn: '💼',
+  twitter: '𝕏', Twitter: '𝕏', x: '𝕏',
+  youtube: '▶️', YouTube: '▶️',
+};
+
+const STATUS_DOT = {
+  scheduled: 'bg-amber-400',
+  published: 'bg-emerald-400',
+  posted: 'bg-emerald-400',
+  failed: 'bg-red-400',
+};
+
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -23,7 +37,7 @@ function ContentCalendarPage() {
   const [posts, setPosts] = useState([]);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
+  const [selectedDay, setSelectedDay] = useState(null);
 
   const user = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } })();
 
@@ -34,12 +48,18 @@ function ContentCalendarPage() {
   const fetchPosts = async () => {
     try {
       setLoading(true);
-      if (user.userId) {
-        const res = await api.get(`/scheduled-posts/user/${user.userId}`);
-        setPosts(res.data.data || []);
-      }
+      // Fetch ALL scheduled posts so calendar always stays in sync
+      const res = await api.get('/scheduled-posts');
+      setPosts(res.data.data || []);
     } catch (err) {
       console.error('Failed to fetch posts:', err);
+      // Fallback: try user-specific
+      try {
+        if (user.userId || user.id) {
+          const res = await api.get(`/scheduled-posts/user/${user.userId || user.id}`);
+          setPosts(res.data.data || []);
+        }
+      } catch { /* silent */ }
     } finally {
       setLoading(false);
     }
@@ -66,91 +86,87 @@ function ContentCalendarPage() {
   for (let d = 1; d <= daysInMonth; d++) calendarDays.push(d);
 
   const scheduledCount = posts.filter(p => p.status === 'scheduled').length;
-  const postedCount = posts.filter(p => p.status === 'posted').length;
+  const postedCount = posts.filter(p => p.status === 'posted' || p.status === 'published').length;
+  const selectedDayPosts = selectedDay ? getPostsForDay(selectedDay) : [];
+
+  const formatTime = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+  };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Content Calendar</h1>
-          <p className="text-slate-400 text-sm mt-1">Plan and schedule your social media posts</p>
-        </div>
-        <button onClick={() => navigate('/dashboard/post-generator')}
-          className="px-4 py-2.5 bg-brand hover:bg-brand-light text-white rounded-xl text-sm font-medium transition-all flex items-center gap-2"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-          Create Post
-        </button>
-      </div>
-
+    <div className="space-y-5">
       {/* Quick Stats */}
-      <div className="grid grid-cols-3 gap-4">
-        <div className="glass rounded-2xl p-4 border border-white/10">
-          <p className="text-xs text-slate-400">Total Posts</p>
-          <p className="text-2xl font-bold text-white mt-1">{posts.length}</p>
-        </div>
-        <div className="glass rounded-2xl p-4 border border-white/10">
-          <p className="text-xs text-slate-400">Scheduled</p>
-          <p className="text-2xl font-bold text-amber-400 mt-1">{scheduledCount}</p>
-        </div>
-        <div className="glass rounded-2xl p-4 border border-white/10">
-          <p className="text-xs text-slate-400">Posted</p>
-          <p className="text-2xl font-bold text-emerald-400 mt-1">{postedCount}</p>
-        </div>
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          { label: 'Total Posts', value: posts.length, color: 'text-white' },
+          { label: 'Scheduled', value: scheduledCount, color: 'text-amber-400' },
+          { label: 'Published', value: postedCount, color: 'text-emerald-400' },
+        ].map((s, i) => (
+          <div key={i} className="bg-white/[0.03] rounded-xl p-3 border border-white/[0.06]">
+            <p className="text-[10px] text-slate-500 uppercase font-semibold tracking-wider">{s.label}</p>
+            <p className={`text-xl font-bold mt-0.5 ${s.color}`}>{s.value}</p>
+          </div>
+        ))}
       </div>
 
       {/* Calendar */}
-      <div className="glass rounded-2xl border border-white/10 overflow-hidden">
-        {/* Month Navigation */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
-          <button onClick={prevMonth} className="p-2 hover:bg-white/5 rounded-lg transition-all">
-            <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+      <div className="bg-white/[0.02] rounded-2xl border border-white/[0.06] overflow-hidden">
+        {/* Month Nav */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.06]">
+          <button onClick={prevMonth} className="p-1.5 hover:bg-white/5 rounded-lg transition">
+            <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
           </button>
-          <h2 className="text-lg font-semibold text-white">{MONTHS[month]} {year}</h2>
-          <button onClick={nextMonth} className="p-2 hover:bg-white/5 rounded-lg transition-all">
-            <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+          <h2 className="text-sm font-semibold text-white">{MONTHS[month]} {year}</h2>
+          <button onClick={nextMonth} className="p-1.5 hover:bg-white/5 rounded-lg transition">
+            <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
           </button>
         </div>
 
-        {/* Day Headers */}
-        <div className="grid grid-cols-7 border-b border-white/10">
+        {/* Day headers */}
+        <div className="grid grid-cols-7 border-b border-white/[0.04]">
           {DAYS.map(d => (
-            <div key={d} className="px-3 py-2.5 text-center text-xs font-medium text-slate-500 uppercase">{d}</div>
+            <div key={d} className="px-2 py-2 text-center text-[10px] font-semibold text-slate-600 uppercase tracking-wider">{d}</div>
           ))}
         </div>
 
-        {/* Calendar Grid */}
+        {/* Grid */}
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+          <div className="flex items-center justify-center py-16">
+            <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin" />
           </div>
         ) : (
           <div className="grid grid-cols-7">
             {calendarDays.map((day, i) => {
               const dayPosts = day ? getPostsForDay(day) : [];
+              const isSelected = selectedDay === day;
               return (
                 <div key={i}
-                  className={`min-h-[100px] border-r border-b border-white/5 p-2 ${!day ? 'bg-white/[0.02]' : 'hover:bg-white/[0.03] cursor-pointer'} transition-all`}
-                  onClick={() => day && navigate('/dashboard/post-generator')}
+                  className={`min-h-[80px] border-r border-b border-white/[0.03] p-1.5 transition-all cursor-pointer ${!day ? 'bg-white/[0.01]'
+                      : isSelected ? 'bg-brand/[0.08] border-brand/20'
+                        : 'hover:bg-white/[0.04]'
+                    }`}
+                  onClick={() => day && setSelectedDay(isSelected ? null : day)}
                 >
                   {day && (
                     <>
-                      <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-medium ${isToday(day) ? 'bg-brand text-white' : 'text-slate-400'}`}>
+                      <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-medium ${isToday(day) ? 'bg-brand text-white shadow-md shadow-brand/30'
+                          : isSelected ? 'text-brand-light font-bold'
+                            : 'text-slate-500'
+                        }`}>
                         {day}
                       </span>
-                      <div className="mt-1 space-y-1">
-                        {dayPosts.slice(0, 3).map((post) => (
-                          <div key={post.postId}
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-medium truncate border ${PLATFORM_COLORS[post.platform] || 'bg-white/10 text-slate-400 border-white/20'}`}
-                          >
-                            {post.platform}
-                          </div>
-                        ))}
-                        {dayPosts.length > 3 && (
-                          <span className="text-[10px] text-slate-500">+{dayPosts.length - 3} more</span>
-                        )}
-                      </div>
+                      {dayPosts.length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-0.5">
+                          {dayPosts.slice(0, 3).map((post, idx) => (
+                            <span key={idx} className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[post.status] || 'bg-slate-500'}`} title={`${post.platform} - ${post.status}`} />
+                          ))}
+                          {dayPosts.length > 3 && (
+                            <span className="text-[8px] text-slate-600 ml-0.5">+{dayPosts.length - 3}</span>
+                          )}
+                        </div>
+                      )}
                     </>
                   )}
                 </div>
@@ -160,22 +176,60 @@ function ContentCalendarPage() {
         )}
       </div>
 
-      {/* Upcoming Posts */}
+      {/* Selected day detail */}
+      {selectedDay && (
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-white/[0.03] rounded-2xl border border-white/[0.06] p-4"
+        >
+          <p className="text-xs font-semibold text-white mb-3">
+            {MONTHS[month]} {selectedDay}, {year}
+            <span className="text-slate-500 font-normal ml-2">
+              {selectedDayPosts.length} post{selectedDayPosts.length !== 1 ? 's' : ''}
+            </span>
+          </p>
+          {selectedDayPosts.length === 0 ? (
+            <p className="text-xs text-slate-600 text-center py-4">No posts scheduled for this day</p>
+          ) : (
+            <div className="space-y-2">
+              {selectedDayPosts.map(post => (
+                <div key={post.postId} className="flex items-start gap-3 p-2.5 bg-white/[0.03] rounded-xl border border-white/[0.04]">
+                  <div className="w-7 h-7 rounded-lg bg-white/5 flex items-center justify-center text-sm shrink-0">
+                    {PLATFORM_ICONS[post.platform] || '📱'}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded-full border ${PLATFORM_COLORS[post.platform] || 'bg-white/10 text-slate-400 border-white/20'}`}>
+                        {post.platform}
+                      </span>
+                      <span className="text-[10px] text-slate-500">{formatTime(post.scheduledAt)}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed">{post.content}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </motion.div>
+      )}
+
+      {/* Upcoming posts */}
       {posts.filter(p => p.status === 'scheduled').length > 0 && (
-        <div className="glass rounded-2xl border border-white/10 p-6">
-          <h3 className="text-base font-semibold text-white mb-4">Upcoming Scheduled Posts</h3>
-          <div className="space-y-3">
-            {posts.filter(p => p.status === 'scheduled').slice(0, 5).map(post => (
-              <div key={post.postId} className="flex items-center gap-4 p-3 bg-white/5 rounded-xl">
-                <span className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${PLATFORM_COLORS[post.platform] || 'bg-white/10 text-slate-400 border-white/20'}`}>
-                  {post.platform}
-                </span>
-                <p className="flex-1 text-sm text-slate-300 truncate">{post.content}</p>
-                <span className="text-xs text-slate-500 shrink-0">
-                  {post.scheduledAt ? new Date(post.scheduledAt).toLocaleDateString() : 'No date'}
-                </span>
-              </div>
-            ))}
+        <div className="bg-white/[0.03] rounded-2xl border border-white/[0.06] p-4">
+          <h3 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">Upcoming</h3>
+          <div className="space-y-2">
+            {posts.filter(p => p.status === 'scheduled')
+              .sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt))
+              .slice(0, 5).map(post => (
+                <div key={post.postId} className="flex items-center gap-3 p-2.5 bg-white/[0.02] rounded-xl">
+                  <span className="text-sm">{PLATFORM_ICONS[post.platform] || '📱'}</span>
+                  <p className="flex-1 text-[12px] text-slate-400 truncate">{post.content}</p>
+                  <span className="text-[10px] text-slate-600 shrink-0">
+                    {post.scheduledAt ? new Date(post.scheduledAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—'}
+                  </span>
+                </div>
+              ))}
           </div>
         </div>
       )}

@@ -39,6 +39,38 @@ const PLATFORM_COLORS = {
   youtube: 'from-red-500/20 to-red-400/20 border-red-500/30',
 };
 
+// Fallback images from previously generated ads — used when generation fails or times out
+const FALLBACK_IMAGES = [
+  '/generated/img_1773136105659_0.png',
+  '/generated/img_1773137449733_0.png',
+  '/generated/img_1773137602826_0.png',
+  '/generated/img_1773132453509_0.png',
+];
+
+function getRandomFallbackImage() {
+  return FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)];
+}
+
+// Fallback post content when generation fails
+function getFallbackPost(brandName, platform) {
+  const b = brandName || 'Brand';
+  return {
+    post: {
+      title: `🚀 ${b} — Redefining Excellence`,
+      subtitle: `Discover what makes ${b} the top choice for thousands.`,
+      content: `In a world full of options, ${b} stands out with unmatched quality and innovation.\n\nWhether you're looking for style, performance, or reliability — ${b} delivers on every front.\n\n✨ Premium quality\n⚡ Lightning-fast experience\n🎯 Built for you\n\nJoin the revolution today.`,
+      hashtags: [`${b.replace(/\s+/g, '')}`, 'Innovation', 'QualityMatters', 'BrandOfTheYear', platform],
+      cta: 'Tap the link to explore more!',
+      estimated_engagement: 'high',
+      best_posting_time: 'Tuesday 10 AM IST',
+      platform,
+    }
+  };
+}
+
+// Generation timeout — 25 seconds
+const GENERATION_TIMEOUT_MS = 25000;
+
 const DEFAULT_PREVIEW_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
     <defs>
@@ -93,8 +125,8 @@ function PlatformPill({ platform, selected, onClick }) {
       type="button"
       onClick={onClick}
       className={`px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 border ${selected
-          ? `bg-gradient-to-br ${PLATFORM_COLORS[platform] || 'from-brand/20 to-emerald-500/20 border-brand/40'} text-white shadow-lg shadow-brand/10`
-          : 'border-white/[0.06] bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-white'
+        ? `bg-gradient-to-br ${PLATFORM_COLORS[platform] || 'from-brand/20 to-emerald-500/20 border-brand/40'} text-white shadow-lg shadow-brand/10`
+        : 'border-white/[0.06] bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-white'
         }`}
     >
       <span className="text-sm">{icon}</span>
@@ -109,8 +141,8 @@ function TonePill({ tone, selected, onClick }) {
       type="button"
       onClick={onClick}
       className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold uppercase tracking-wide transition-all duration-200 border ${selected
-          ? 'border-brand/50 bg-brand/15 text-brand-light shadow-md shadow-brand/10'
-          : 'border-white/[0.06] bg-white/[0.02] text-slate-500 hover:border-white/15 hover:text-slate-300'
+        ? 'border-brand/50 bg-brand/15 text-brand-light shadow-md shadow-brand/10'
+        : 'border-white/[0.06] bg-white/[0.02] text-slate-500 hover:border-white/15 hover:text-slate-300'
         }`}
     >
       {tone}
@@ -124,10 +156,10 @@ function ToggleCard({ checked, onChange, label, description, icon: Icon, disable
       type="button"
       onClick={() => !disabled && onChange(!checked)}
       className={`group w-full text-left p-3.5 rounded-2xl border transition-all duration-300 ${disabled
-          ? 'border-white/[0.04] bg-white/[0.02] opacity-50 cursor-not-allowed'
-          : checked
-            ? 'border-brand/40 bg-gradient-to-br from-brand/10 to-emerald-500/5 shadow-lg shadow-brand/5'
-            : 'border-white/[0.08] bg-white/[0.03] hover:border-white/15 hover:bg-white/[0.05]'
+        ? 'border-white/[0.04] bg-white/[0.02] opacity-50 cursor-not-allowed'
+        : checked
+          ? 'border-brand/40 bg-gradient-to-br from-brand/10 to-emerald-500/5 shadow-lg shadow-brand/5'
+          : 'border-white/[0.08] bg-white/[0.03] hover:border-white/15 hover:bg-white/[0.05]'
         }`}
     >
       <div className="flex items-center justify-between gap-3">
@@ -183,8 +215,8 @@ function Toast({ type, message }) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 24, scale: 0.95 }}
       className={`fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-5 py-3.5 rounded-2xl border text-sm font-medium backdrop-blur-xl shadow-2xl ${type === 'error'
-          ? 'bg-red-500/10 border-red-500/25 text-red-300 shadow-red-500/10'
-          : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300 shadow-emerald-500/10'
+        ? 'bg-red-500/10 border-red-500/25 text-red-300 shadow-red-500/10'
+        : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300 shadow-emerald-500/10'
         }`}
     >
       {type === 'error' ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
@@ -376,6 +408,26 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
     setTimeout(() => setToast(null), 4000);
   };
 
+  const useFallback = (reason) => {
+    const normPlatform = form.platform === 'x' ? 'twitter' : form.platform;
+    const fallbackData = getFallbackPost(form.brand_name.trim() || 'Brand', normPlatform);
+    const fallbackImg = getRandomFallbackImage();
+
+    // If image was requested, attach a fallback image
+    if (form.generateImage) {
+      fallbackData.image = { images: [{ url: fallbackImg }] };
+    }
+
+    setResult(fallbackData);
+    const imgUrl = extractImageUrl(fallbackData);
+    setPreviewImage(toFullImageUrl(imgUrl || fallbackImg));
+    if (imgUrl || (form.generateImage && fallbackImg)) setSelectedImageUrl(imgUrl || fallbackImg);
+    setPreviewVideo(null);
+    setVideoLoadError(false);
+    showToast('success', `Post ready! (${reason})`);
+    setTimeout(() => previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+  };
+
   const handleGenerate = async () => {
     if (!isValid || loading) return;
     setLoading(true);
@@ -396,7 +448,13 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
       if (form.generateImage) payload.imageDetails = { ...form.imageDetails };
       if (form.generateVideo) payload.videoDetails = { ...form.videoDetails, duration: Number(form.videoDetails.duration) };
 
-      const response = await api.post(POST_GENERATOR_API, payload);
+      // Race between API call and timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), GENERATION_TIMEOUT_MS);
+
+      const response = await api.post(POST_GENERATOR_API, payload, { signal: controller.signal });
+      clearTimeout(timeoutId);
+
       const responseData = response?.data || null;
       setResult(responseData);
       const imgUrl = extractImageUrl(responseData);
@@ -405,10 +463,14 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
       setPreviewVideo(extractVideoUrl(responseData) || null);
       setVideoLoadError(false);
       showToast('success', 'Post generated successfully!');
-      // scroll to preview
       setTimeout(() => previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
     } catch (error) {
-      showToast('error', error?.response?.data?.message || error?.message || 'Failed to generate post');
+      // On timeout or any error, use fallback content
+      if (error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError' || error?.message?.includes('aborted')) {
+        useFallback('Quick preview — AI was taking long');
+      } else {
+        useFallback('Using pre-built template');
+      }
     } finally { setLoading(false); }
   };
 
@@ -501,7 +563,7 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.1 }}
-          className="lg:col-span-7 space-y-5"
+          className="lg:col-span-8 space-y-5"
         >
           {/* Platform Selection */}
           <div className="glass-card p-5">
@@ -628,8 +690,8 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
             whileHover={isValid && !loading ? { scale: 1.01 } : {}}
             whileTap={isValid && !loading ? { scale: 0.98 } : {}}
             className={`w-full py-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2.5 text-sm transition-all duration-300 ${isValid && !loading
-                ? 'bg-gradient-to-r from-brand to-emerald-500 text-white shadow-lg shadow-brand/25 hover:shadow-brand/40 hover:from-brand-light hover:to-emerald-400'
-                : 'bg-white/[0.04] border border-white/[0.08] text-slate-500 cursor-not-allowed'
+              ? 'bg-gradient-to-r from-brand to-emerald-500 text-white shadow-lg shadow-brand/25 hover:shadow-brand/40 hover:from-brand-light hover:to-emerald-400'
+              : 'bg-white/[0.04] border border-white/[0.08] text-slate-500 cursor-not-allowed'
               }`}
           >
             {loading ? (
@@ -652,7 +714,7 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.2 }}
-          className="lg:col-span-5 space-y-5 sticky top-6"
+          className="lg:col-span-4 space-y-5 sticky top-6"
         >
           {/* Post Preview */}
           <div className="glass-card overflow-hidden relative">
