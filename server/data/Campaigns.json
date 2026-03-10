@@ -1,0 +1,48 @@
+[
+  {
+    "campaignId": "campaign-1773132142253-3bbi0sww0",
+    "userId": "user-1773131331241-gybwls1c1",
+    "name": "My first product ",
+    "description": "Cool posts to improve my brand reach",
+    "platforms": [
+      "LinkedIn"
+    ],
+    "goal": "Brand Awareness",
+    "status": "active",
+    "targetAudience": "20-30",
+    "budget": null,
+    "startDate": "2026-03-11",
+    "endDate": "2026-03-19",
+    "metrics": {
+      "impressions": 0,
+      "engagement": 0,
+      "clicks": 0,
+      "conversions": 0
+    },
+    "createdAt": "2026-03-10T08:42:22.253Z",
+    "updatedAt": "2026-03-10T08:42:24.774Z"
+  },
+  {
+    "campaignId": "campaign-1773135201285-lgbcslser",
+    "userId": "user-1773131331241-gybwls1c1",
+    "name": "Prod launch",
+    "description": "launch a prod",
+    "platforms": [
+      "LinkedIn"
+    ],
+    "goal": "Lead Generation",
+    "status": "draft",
+    "targetAudience": "tech pros ",
+    "budget": null,
+    "startDate": "2026-03-11",
+    "endDate": "2026-03-18",
+    "metrics": {
+      "impressions": 0,
+      "engagement": 0,
+      "clicks": 0,
+      "conversions": 0
+    },
+    "createdAt": "2026-03-10T09:33:21.285Z",
+    "updatedAt": "2026-03-10T09:33:21.285Z"
+  }
+]

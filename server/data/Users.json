@@ -1,0 +1,26 @@
+[
+  {
+    "userId": "user-1773131331241-gybwls1c1",
+    "name": "Purvik Sharma",
+    "email": "mepurviksharma@gmail.com",
+    "password": "$2b$10$g79jHnp3yq928RM4PWRMIuOke0MdWdvVtBaP09MlhPo6Dpz/k1vRC",
+    "username": "mepurviksharma",
+    "bio": "",
+    "profileImage": null,
+    "company": "",
+    "location": "",
+    "website": "",
+    "products": [],
+    "socialLinks": {
+      "twitter": "",
+      "linkedin": "",
+      "github": "",
+      "instagram": ""
+    },
+    "role": "user",
+    "isVerified": false,
+    "isActive": true,
+    "createdAt": "2026-03-10T08:28:51.241Z",
+    "updatedAt": "2026-03-10T08:28:51.241Z"
+  }
+]
