@@ -4,8 +4,8 @@ const logger = require('../utils/logger');
 exports.createPost = async (req, res, next) => {
   try {
     const { userId, campaignId, platform, content, imageUrl, videoUrl, scheduledAt } = req.body;
-    if (!userId || !platform || !content) {
-      return res.status(400).json({ success: false, message: 'userId, platform, and content are required' });
+    if (!platform || !content) {
+      return res.status(400).json({ success: false, message: 'platform and content are required' });
     }
     const post = await ScheduledPost.create({
       userId, campaignId, platform, content, imageUrl, videoUrl, scheduledAt,

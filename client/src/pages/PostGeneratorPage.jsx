@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertCircle, CheckCircle2, FileText, Image as ImageIcon, Loader2, Video, Linkedin } from 'lucide-react';
+import { AlertCircle, CheckCircle2, FileText, Image as ImageIcon, Loader2, Video, Linkedin, Calendar, Clock, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
 import api from '../services/api';
 import axios from 'axios';
 
@@ -18,8 +18,7 @@ const POST_LANGUAGES = ['english', 'hindi', 'hinglish', 'hindi-in-english'];
 const TONES = ['professional', 'energetic', 'witty', 'casual', 'friendly'];
 const PLATFORMS = ['instagram', 'facebook', 'linkedin', 'x', 'youtube'];
 const IMAGE_STYLES = ['PHOTOREALISM', 'DIGITAL_ART', 'ANIME'];
-const VIDEO_ASPECT_RATIOS = ['9:16', '16:9', '1:1', '4:5'];
-const VIDEO_RESOLUTIONS = ['720p', '1080p', '4k'];
+
 const DEFAULT_PREVIEW_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
     <defs>
@@ -86,7 +85,6 @@ function Toggle({ checked, onChange, label, description }) {
 }
 
 function extractImageUrl(payload) {
-  // Backend SD WebUI response: image.images[0].url = '/generated/...'
   const sdUrl = payload?.image?.images?.[0]?.url;
   if (sdUrl && typeof sdUrl === 'string') return sdUrl;
 
@@ -138,12 +136,84 @@ function Toast({ type, message }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 18 }}
       className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl border text-sm ${type === 'error'
-          ? 'bg-red-500/15 border-red-500/30 text-red-300'
-          : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+        ? 'bg-red-500/15 border-red-500/30 text-red-300'
+        : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
         }`}
     >
       {type === 'error' ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
       {message}
+    </motion.div>
+  );
+}
+
+function formatScheduleDate(isoString) {
+  if (!isoString) return 'Not set';
+  const d = new Date(isoString);
+  return d.toLocaleString('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hour12: true,
+  });
+}
+
+function ScheduledPostCard({ post, onDelete }) {
+  const [expanded, setExpanded] = useState(false);
+  const statusColors = {
+    scheduled: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
+    published: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+    failed: 'bg-red-500/20 text-red-400 border-red-500/30',
+  };
+  const statusColor = statusColors[post.status] || statusColors.scheduled;
+
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -10 }}
+      className="border border-white/10 rounded-xl bg-white/[0.03] overflow-hidden"
+    >
+      <div className="p-3 flex items-center gap-3 cursor-pointer" onClick={() => setExpanded(!expanded)}>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1">
+            <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full border ${statusColor}`}>
+              {post.status}
+            </span>
+            <span className="text-[10px] uppercase font-semibold text-slate-500 bg-white/5 px-2 py-0.5 rounded-full">
+              {post.platform}
+            </span>
+          </div>
+          <p className="text-xs text-slate-400 flex items-center gap-1.5">
+            <Calendar className="w-3 h-3" />
+            {formatScheduleDate(post.scheduledAt)}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={(e) => { e.stopPropagation(); onDelete(post.postId); }}
+            className="p-1.5 rounded-lg hover:bg-red-500/20 text-slate-500 hover:text-red-400 transition"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+          {expanded ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
+        </div>
+      </div>
+      <AnimatePresence>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="px-3 pb-3 border-t border-white/5 pt-2">
+              <p className="text-xs text-slate-300 whitespace-pre-line line-clamp-6">{post.content}</p>
+              {post.imageUrl && (
+                <img src={toFullImageUrl(post.imageUrl)} alt="" className="w-full h-24 object-cover rounded-lg mt-2 border border-white/10" />
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }
@@ -157,12 +227,15 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
   const [videoLoadError, setVideoLoadError] = useState(false);
   const [linkedinConnected, setLinkedinConnected] = useState(false);
   const [isPostingLinkedIn, setIsPostingLinkedIn] = useState(false);
-  const [campaigns, setCampaigns] = useState([]);
-  const [selectedCampaign, setSelectedCampaign] = useState('');
-  const [scheduleDate, setScheduleDate] = useState('');
-  const [scheduling, setScheduling] = useState(false);
-  const [generatedImages, setGeneratedImages] = useState([]);
   const [selectedImageUrl, setSelectedImageUrl] = useState(null);
+
+  // Schedule state
+  const [scheduleDate, setScheduleDate] = useState('');
+  const [scheduleTime, setScheduleTime] = useState('');
+  const [scheduling, setScheduling] = useState(false);
+  const [scheduledPosts, setScheduledPosts] = useState([]);
+  const [loadingPosts, setLoadingPosts] = useState(false);
+  const [showSchedulePanel, setShowSchedulePanel] = useState(false);
 
   useEffect(() => {
     // Restore session if returning from LinkedIn OAuth
@@ -179,32 +252,28 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
       localStorage.removeItem('pending_linkedin_post');
     }
 
-    // Check actual LinkedIn auth status from the backend
+    // Check LinkedIn auth status
     axios.get(`${API_BASE}/auth/linkedin/status`, { withCredentials: true })
-      .then(res => {
-        if (res.data?.connected) {
-          setLinkedinConnected(true);
-        }
-      })
+      .then(res => { if (res.data?.connected) setLinkedinConnected(true); })
       .catch(() => setLinkedinConnected(false));
 
-    // Fetch campaigns for scheduling
-    const user = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } })();
-    if (user.userId || user.id) {
-      api.get(`/campaigns/user/${user.userId || user.id}`)
-        .then(res => setCampaigns(res.data.data || []))
-        .catch(() => {});
-    }
-    // Fetch previously generated images
-    api.get('/generated-images')
-      .then(res => setGeneratedImages(res.data.data || []))
-      .catch(() => {});
+    // Load scheduled posts
+    fetchScheduledPosts();
   }, []);
 
-  const resolvedProductId = productIdProp || localStorage.getItem('selectedProductId') || '';
+  const fetchScheduledPosts = async () => {
+    setLoadingPosts(true);
+    try {
+      const res = await api.get('/scheduled-posts');
+      setScheduledPosts(res.data.data || []);
+    } catch {
+      // silent fail
+    } finally {
+      setLoadingPosts(false);
+    }
+  };
 
   const [form, setForm] = useState({
-    productId: resolvedProductId,
     brand_name: '',
     post_language: 'english',
     tone: 'energetic',
@@ -241,7 +310,6 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
 
   const isValid = useMemo(() => {
     const baseValid =
-      Boolean(form.brand_name?.trim()) &&
       Boolean(form.post_language) &&
       Boolean(form.tone) &&
       Boolean(form.platform);
@@ -266,21 +334,13 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
 
     try {
       const payload = {
-        brand_name: form.brand_name.trim(),
+        brand_name: form.brand_name.trim() || 'Brand',
         post_language: form.post_language,
         tone: form.tone,
         platform: form.platform === 'x' ? 'twitter' : form.platform,
         generateImage: form.generateImage,
         generateVideo: form.generateVideo,
       };
-      // Always send productId: use form value or fallback so backend/validation never sees "missing"
-      const productIdValue = form.productId?.trim() || resolvedProductId || null;
-      if (productIdValue) {
-        payload.productId = productIdValue;
-      } else {
-        // Fallback when no product context (e.g. from Campaigns page) — backend uses brand_name when product not found
-        payload.productId = `campaign-${(form.brand_name?.trim() || 'general').toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')}`;
-      }
 
       if (form.input_text.trim()) payload.input_text = form.input_text.trim();
       if (form.generateImage) payload.imageDetails = { ...form.imageDetails };
@@ -288,7 +348,6 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
 
       const response = await api.post(POST_GENERATOR_API, payload);
       const responseData = response?.data || null;
-      const generatedImageUrl = extractImageUrl(responseData);
       const generatedVideoUrl = extractVideoUrl(responseData);
 
       setResult(responseData);
@@ -320,7 +379,6 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
     if (!postData) return;
     setIsPostingLinkedIn(true);
     try {
-      // Build the final post text
       const contentParts = [
         postData.title,
         postData.subtitle,
@@ -356,15 +414,29 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
       const user = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } })();
       const contentParts = [postData.title, postData.content, postData.hashtags?.join(' ')].filter(Boolean);
       const imageForPost = selectedImageUrl || extractImageUrl(result);
+
+      // Combine date and time
+      let scheduledAt;
+      if (scheduleDate && scheduleTime) {
+        scheduledAt = new Date(`${scheduleDate}T${scheduleTime}`).toISOString();
+      } else if (scheduleDate) {
+        scheduledAt = new Date(`${scheduleDate}T09:00`).toISOString();
+      } else {
+        scheduledAt = new Date().toISOString();
+      }
+
       await api.post('/scheduled-posts', {
-        userId: user.userId || user.id,
-        campaignId: selectedCampaign || null,
+        userId: user.userId || user.id || 'anonymous',
         platform: form.platform === 'x' ? 'twitter' : form.platform,
         content: contentParts.join('\n\n'),
         imageUrl: imageForPost || null,
-        scheduledAt: scheduleDate || new Date().toISOString(),
+        scheduledAt,
       });
       showToast('success', 'Post scheduled successfully!');
+      setShowSchedulePanel(false);
+      setScheduleDate('');
+      setScheduleTime('');
+      fetchScheduledPosts();
     } catch (error) {
       showToast('error', 'Failed to schedule post');
     } finally {
@@ -372,10 +444,23 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
     }
   };
 
+  const handleDeletePost = async (postId) => {
+    try {
+      await api.delete(`/scheduled-posts/${postId}`);
+      setScheduledPosts(prev => prev.filter(p => p.postId !== postId));
+      showToast('success', 'Post deleted');
+    } catch {
+      showToast('error', 'Failed to delete post');
+    }
+  };
+
   const postData = result?.post?.post || result?.post || null;
   const imageUrl = selectedImageUrl || extractImageUrl(result);
   const displayImageUrl = toFullImageUrl(imageUrl) || previewImage;
   const videoUrl = previewVideo || extractVideoUrl(result);
+
+  // Get today's date for min attr on date picker
+  const todayStr = new Date().toISOString().split('T')[0];
 
   return (
     <div className="max-w-screen-xl mx-auto text-slate-200">
@@ -385,30 +470,21 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
           AI Post Generator
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Generate social post content with optional image and video in one request.
+          Describe your post, generate content &amp; image, then schedule it.
         </p>
       </div>
 
       <div className="grid lg:grid-cols-5 gap-6 items-start">
+        {/* ── LEFT: Form ── */}
         <div className="lg:col-span-3 space-y-4">
           <div className="glass-card p-4 grid md:grid-cols-2 gap-4">
             <div>
-              <Label required>Brand Name</Label>
+              <Label>Brand Name</Label>
               <input
                 className="input-field"
                 value={form.brand_name}
                 onChange={(e) => setValue('brand_name', e.target.value)}
-                placeholder="boAt"
-              />
-            </div>
-
-            <div>
-              <Label>Product ID (optional)</Label>
-              <input
-                className="input-field"
-                value={form.productId}
-                onChange={(e) => setValue('productId', e.target.value)}
-                placeholder="Leave empty or paste product ID from Products"
+                placeholder="e.g. boAt (optional)"
               />
             </div>
 
@@ -443,13 +519,13 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
             </div>
 
             <div className="md:col-span-2">
-              <Label>Input Text (optional)</Label>
+              <Label>Post Caption / Details</Label>
               <textarea
                 rows={3}
                 className="input-field resize-none"
                 value={form.input_text}
                 onChange={(e) => setValue('input_text', e.target.value)}
-                placeholder="Key product points, features, offers..."
+                placeholder="Describe what the post should be about — features, offers, key messages..."
               />
             </div>
 
@@ -458,13 +534,13 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
                 checked={form.generateImage}
                 onChange={(value) => setValue('generateImage', value)}
                 label="Generate Image"
-                description="If enabled, image details section becomes required."
+                description="AI-generated visual for your post"
               />
               <Toggle
                 checked={form.generateVideo}
                 onChange={(value) => setValue('generateVideo', value)}
                 label="Generate Video"
-                description="If enabled, video details section becomes required."
+                description="Coming soon — video generation"
               />
             </div>
 
@@ -494,13 +570,13 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
                 </div>
 
                 <div className="md:col-span-2">
-                  <Label required>Scene Type</Label>
+                  <Label required>Scene Description</Label>
                   <textarea
                     rows={2}
                     className="input-field resize-none"
                     value={form.imageDetails.sceneType}
                     onChange={(e) => setImageValue('sceneType', e.target.value)}
-                    placeholder="person enjoying music outdoors..."
+                    placeholder="Describe the image you want — person enjoying music outdoors..."
                   />
                 </div>
 
@@ -511,26 +587,6 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
                     value={form.imageDetails.composition}
                     onChange={(e) => setImageValue('composition', e.target.value)}
                     placeholder="close-up lifestyle shot..."
-                  />
-                </div>
-
-                <div>
-                  <Label>Width</Label>
-                  <input
-                    type="number"
-                    className="input-field"
-                    value={form.imageDetails.width}
-                    onChange={(e) => setImageValue('width', Number(e.target.value))}
-                  />
-                </div>
-
-                <div>
-                  <Label>Height</Label>
-                  <input
-                    type="number"
-                    className="input-field"
-                    value={form.imageDetails.height}
-                    onChange={(e) => setImageValue('height', Number(e.target.value))}
                   />
                 </div>
               </div>
@@ -558,37 +614,8 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
                   <Label>Aspect Ratio</Label>
                   <Select
                     value={form.videoDetails.aspectRatio}
-                    options={VIDEO_ASPECT_RATIOS}
+                    options={['9:16', '16:9', '1:1', '4:5']}
                     onChange={(value) => setVideoValue('aspectRatio', value)}
-                  />
-                </div>
-
-                <div>
-                  <Label>Resolution</Label>
-                  <Select
-                    value={form.videoDetails.resolution}
-                    options={VIDEO_RESOLUTIONS}
-                    onChange={(value) => setVideoValue('resolution', value)}
-                  />
-                </div>
-
-                <div>
-                  <Label>Voice Style</Label>
-                  <input
-                    className="input-field"
-                    value={form.videoDetails.voiceStyle}
-                    onChange={(e) => setVideoValue('voiceStyle', e.target.value)}
-                    placeholder="friendly and conversational"
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <Label>Background Music Mood</Label>
-                  <input
-                    className="input-field"
-                    value={form.videoDetails.backgroundMusicMood}
-                    onChange={(e) => setVideoValue('backgroundMusicMood', e.target.value)}
-                    placeholder="chill lo-fi"
                   />
                 </div>
               </div>
@@ -599,8 +626,8 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
                 onClick={handleGenerate}
                 disabled={!isValid || loading}
                 className={`w-full py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition ${isValid && !loading
-                    ? 'bg-brand text-white hover:bg-brand-light'
-                    : 'bg-white/5 border border-white/10 text-slate-500 cursor-not-allowed'
+                  ? 'bg-brand text-white hover:bg-brand-light'
+                  : 'bg-white/5 border border-white/10 text-slate-500 cursor-not-allowed'
                   }`}
               >
                 {loading ? (
@@ -613,30 +640,39 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
               </button>
               {!isValid && (
                 <p className="text-xs text-slate-500 mt-2">
-                  Required: Brand Name, Language, Tone, Platform. Scene Type is required if image is enabled.
+                  Required: Language, Tone, Platform. Scene description is required if image is enabled.
                 </p>
               )}
             </div>
           </div>
         </div>
 
+        {/* ── RIGHT: Preview + Schedule ── */}
         <div className="lg:col-span-2 space-y-4 sticky top-6">
+          {/* Post Preview */}
           <div className="glass-card p-4">
-            <p className="text-xs text-slate-500 uppercase tracking-widest font-semibold mb-3">Generated Post</p>
+            <p className="text-xs text-slate-500 uppercase tracking-widest font-semibold mb-3">Post Preview</p>
             {!postData ? (
               <p className="text-sm text-slate-500">Generated content will appear here.</p>
             ) : (
               <div className="rounded-2xl overflow-hidden border border-white/10 bg-gradient-to-b from-white/[0.06] to-transparent">
-                {/* Social-style post card */}
+                {/* Header */}
                 <div className="p-4 pb-3 border-b border-white/10 flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-brand/30 flex items-center justify-center text-white font-bold text-sm">
-                    {form.brand_name?.slice(0, 2).toUpperCase() || 'BR'}
+                    {(form.brand_name || 'BR').slice(0, 2).toUpperCase()}
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-white">{form.brand_name || 'Brand'}</p>
                     <p className="text-[11px] text-slate-500 capitalize">{form.platform}</p>
                   </div>
                 </div>
+
+                {/* Image in post */}
+                {imageUrl && (
+                  <img src={displayImageUrl} alt="Post visual" className="w-full border-b border-white/10" />
+                )}
+
+                {/* Content */}
                 <div className="p-4 space-y-3">
                   {postData.title && (
                     <p className="text-white font-semibold text-base leading-tight">{postData.title}</p>
@@ -645,7 +681,7 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
                     <p className="text-slate-300 text-sm">{postData.subtitle}</p>
                   )}
                   {postData.content && (
-                    <p className="text-slate-200 text-sm whitespace-pre-line leading-relaxed max-h-64 overflow-auto pr-1 scrollbar-thin">
+                    <p className="text-slate-200 text-sm whitespace-pre-line leading-relaxed max-h-48 overflow-auto pr-1 scrollbar-thin">
                       {postData.content}
                     </p>
                   )}
@@ -660,38 +696,85 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
               </div>
             )}
 
-            {/* Schedule & Campaign */}
+            {/* ── Schedule Section ── */}
             {postData && (
               <div className="mt-5 pt-4 border-t border-white/10 space-y-3">
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Schedule Post</p>
-                {campaigns.length > 0 && (
-                  <select value={selectedCampaign} onChange={e => setSelectedCampaign(e.target.value)}
-                    className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-brand/50"
+                {!showSchedulePanel ? (
+                  <button
+                    onClick={() => setShowSchedulePanel(true)}
+                    className="w-full py-2.5 rounded-xl flex items-center justify-center gap-2 bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition text-sm font-semibold"
                   >
-                    <option value="">No campaign (standalone)</option>
-                    {campaigns.map(c => <option key={c.campaignId} value={c.campaignId}>{c.name}</option>)}
-                  </select>
+                    <Calendar className="w-4 h-4" />
+                    Schedule This Post
+                  </button>
+                ) : (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="space-y-3"
+                  >
+                    <p className="text-xs font-semibold text-amber-400 uppercase tracking-wide flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5" /> Schedule Post
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">Date</label>
+                        <input
+                          type="date"
+                          value={scheduleDate}
+                          min={todayStr}
+                          onChange={e => setScheduleDate(e.target.value)}
+                          className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-amber-500/50 transition"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 uppercase font-semibold mb-1">Time</label>
+                        <input
+                          type="time"
+                          value={scheduleTime}
+                          onChange={e => setScheduleTime(e.target.value)}
+                          className="w-full px-3 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-amber-500/50 transition"
+                        />
+                      </div>
+                    </div>
+
+                    {scheduleDate && (
+                      <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                        <Clock className="w-3 h-3" />
+                        Posting on {formatScheduleDate(`${scheduleDate}T${scheduleTime || '09:00'}`)}
+                      </p>
+                    )}
+
+                    <div className="flex gap-2">
+                      <button
+                        onClick={handleSchedulePost}
+                        disabled={scheduling || !scheduleDate}
+                        className="flex-1 py-2.5 rounded-xl flex items-center justify-center gap-2 bg-amber-500/20 text-amber-400 border border-amber-500/30 hover:bg-amber-500/30 transition text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        {scheduling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Calendar className="w-4 h-4" />}
+                        {scheduling ? 'Scheduling...' : 'Confirm Schedule'}
+                      </button>
+                      <button
+                        onClick={() => setShowSchedulePanel(false)}
+                        className="px-4 py-2.5 rounded-xl border border-white/10 text-slate-400 hover:text-white hover:border-white/20 transition text-sm"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </motion.div>
                 )}
-                <input type="datetime-local" value={scheduleDate} onChange={e => setScheduleDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-brand/50"
-                />
-                <button onClick={handleSchedulePost} disabled={scheduling}
-                  className="w-full py-2.5 rounded-lg flex items-center justify-center gap-2 bg-amber-500/20 text-amber-400 border border-amber-500/30 hover:bg-amber-500/30 transition text-sm font-semibold disabled:opacity-50"
-                >
-                  {scheduling ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                  {scheduling ? 'Scheduling...' : 'Schedule Post'}
-                </button>
 
                 {/* LinkedIn */}
                 {!linkedinConnected ? (
                   <button onClick={handleConnectLinkedIn}
-                    className="w-full py-2.5 rounded-lg flex items-center justify-center gap-2 bg-[#0a66c2]/20 text-[#4ca1fe] border border-[#0a66c2]/30 hover:bg-[#0a66c2]/30 transition text-sm font-semibold"
+                    className="w-full py-2.5 rounded-xl flex items-center justify-center gap-2 bg-[#0a66c2]/20 text-[#4ca1fe] border border-[#0a66c2]/30 hover:bg-[#0a66c2]/30 transition text-sm font-semibold"
                   >
                     <Linkedin className="w-4 h-4" /> Connect LinkedIn
                   </button>
                 ) : (
                   <button onClick={handleLinkedInPost} disabled={isPostingLinkedIn}
-                    className="w-full py-2.5 rounded-lg flex items-center justify-center gap-2 bg-[#0a66c2] text-white hover:bg-[#084e96] transition text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full py-2.5 rounded-xl flex items-center justify-center gap-2 bg-[#0a66c2] text-white hover:bg-[#084e96] transition text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isPostingLinkedIn ? <Loader2 className="w-4 h-4 animate-spin" /> : <Linkedin className="w-4 h-4" />}
                     {isPostingLinkedIn ? 'Posting...' : 'Post on LinkedIn'}
@@ -701,64 +784,77 @@ export default function PostGeneratorPage({ productId: productIdProp }) {
             )}
           </div>
 
+          {/* Image Preview (only if no image in post) */}
+          {!imageUrl && (
+            <div className="glass-card p-4">
+              <p className="text-xs text-slate-500 uppercase tracking-widest font-semibold mb-3 flex items-center gap-2">
+                <ImageIcon className="w-4 h-4" /> Image
+              </p>
+              <img src={displayImageUrl} alt="Post image preview" className="w-full rounded-xl border border-white/[0.08]" />
+              <p className="text-xs text-slate-500 mt-2">Default preview image</p>
+            </div>
+          )}
+
+          {/* Video */}
+          {videoUrl && (
+            <div className="glass-card p-4">
+              <p className="text-xs text-slate-500 uppercase tracking-widest font-semibold mb-3 flex items-center gap-2">
+                <Video className="w-4 h-4" /> Video
+              </p>
+              <video
+                key={videoUrl}
+                controls
+                preload="metadata"
+                playsInline
+                onLoadedData={() => setVideoLoadError(false)}
+                onError={() => setVideoLoadError(true)}
+                className="w-full rounded-xl border border-white/[0.08]"
+              >
+                <source src={videoUrl} type="video/mp4" />
+              </video>
+              {videoLoadError && (
+                <p className="text-xs text-amber-300 mt-2">
+                  Video URL is present but inline preview failed.{' '}
+                  <a href={videoUrl} target="_blank" rel="noreferrer" className="underline text-amber-200">
+                    Open video
+                  </a>
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* ── Scheduled Posts ── */}
           <div className="glass-card p-4">
             <p className="text-xs text-slate-500 uppercase tracking-widest font-semibold mb-3 flex items-center gap-2">
-              <ImageIcon className="w-4 h-4" /> Image
+              <Calendar className="w-4 h-4" />
+              Scheduled Posts
+              {scheduledPosts.length > 0 && (
+                <span className="bg-brand/20 text-brand-light text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                  {scheduledPosts.length}
+                </span>
+              )}
             </p>
-            <img src={displayImageUrl} alt="Post image preview" className="w-full rounded-xl border border-white/[0.08]" />
-            <p className="text-xs text-slate-500 mt-2">{imageUrl ? 'Generated or selected image' : 'Default preview image'}</p>
 
-            {generatedImages.length > 0 && (
-              <div className="mt-4 pt-4 border-t border-white/10">
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">Previously generated images</p>
-                <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
-                  {generatedImages.map((img) => (
-                    <button
-                      key={img.filename}
-                      type="button"
-                      onClick={() => {
-                        setSelectedImageUrl(img.url);
-                        setPreviewImage(toFullImageUrl(img.url));
-                      }}
-                      className={`w-14 h-14 rounded-lg overflow-hidden border-2 shrink-0 focus:outline-none transition ${selectedImageUrl === img.url ? 'border-brand ring-2 ring-brand/30' : 'border-white/10 hover:border-white/30'}`}
-                    >
-                      <img src={toFullImageUrl(img.url)} alt={img.filename} className="w-full h-full object-cover" />
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[10px] text-slate-500 mt-1">Click to use with this post or when scheduling.</p>
+            {loadingPosts ? (
+              <div className="flex items-center justify-center py-6">
+                <Loader2 className="w-5 h-5 animate-spin text-slate-500" />
               </div>
-            )}
-          </div>
-
-          <div className="glass-card p-4">
-            <p className="text-xs text-slate-500 uppercase tracking-widest font-semibold mb-3 flex items-center gap-2">
-              <Video className="w-4 h-4" /> Video
-            </p>
-            {videoUrl ? (
-              <div className="space-y-2">
-                <video
-                  key={videoUrl}
-                  controls
-                  preload="metadata"
-                  playsInline
-                  onLoadedData={() => setVideoLoadError(false)}
-                  onError={() => setVideoLoadError(true)}
-                  className="w-full rounded-xl border border-white/[0.08]"
-                >
-                  <source src={videoUrl} type="video/mp4" />
-                </video>
-                {videoLoadError && (
-                  <p className="text-xs text-amber-300">
-                    Video URL is present but inline preview failed.{' '}
-                    <a href={videoUrl} target="_blank" rel="noreferrer" className="underline text-amber-200">
-                      Open video
-                    </a>
-                  </p>
-                )}
-              </div>
+            ) : scheduledPosts.length === 0 ? (
+              <p className="text-sm text-slate-500 text-center py-4">No scheduled posts yet</p>
             ) : (
-              <p className="text-sm text-slate-500">No video generated.</p>
+              <div className="space-y-2 max-h-80 overflow-y-auto pr-1 scrollbar-thin">
+                <AnimatePresence>
+                  {scheduledPosts
+                    .sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt))
+                    .map(post => (
+                      <ScheduledPostCard
+                        key={post.postId}
+                        post={post}
+                        onDelete={handleDeletePost}
+                      />
+                    ))}
+                </AnimatePresence>
+              </div>
             )}
           </div>
         </div>

@@ -8,7 +8,7 @@
       "LinkedIn"
     ],
     "goal": "Brand Awareness",
-    "status": "active",
+    "status": "paused",
     "targetAudience": "20-30",
     "budget": null,
     "startDate": "2026-03-11",
@@ -20,7 +20,7 @@
       "conversions": 0
     },
     "createdAt": "2026-03-10T08:42:22.253Z",
-    "updatedAt": "2026-03-10T08:42:24.774Z"
+    "updatedAt": "2026-03-10T09:45:54.201Z"
   },
   {
     "campaignId": "campaign-1773135201285-lgbcslser",
@@ -31,7 +31,7 @@
       "LinkedIn"
     ],
     "goal": "Lead Generation",
-    "status": "draft",
+    "status": "active",
     "targetAudience": "tech pros ",
     "budget": null,
     "startDate": "2026-03-11",
@@ -43,6 +43,27 @@
       "conversions": 0
     },
     "createdAt": "2026-03-10T09:33:21.285Z",
-    "updatedAt": "2026-03-10T09:33:21.285Z"
+    "updatedAt": "2026-03-10T09:45:55.613Z"
+  },
+  {
+    "campaignId": "campaign-1773135967766-vdgnbxhk8",
+    "userId": "user-1773131331241-gybwls1c1",
+    "name": "coool",
+    "description": "wdewqdwdw",
+    "platforms": [],
+    "goal": "Sales",
+    "status": "active",
+    "targetAudience": "dwdw",
+    "budget": null,
+    "startDate": null,
+    "endDate": null,
+    "metrics": {
+      "impressions": 0,
+      "engagement": 0,
+      "clicks": 0,
+      "conversions": 0
+    },
+    "createdAt": "2026-03-10T09:46:07.766Z",
+    "updatedAt": "2026-03-10T09:46:11.464Z"
   }
 ]

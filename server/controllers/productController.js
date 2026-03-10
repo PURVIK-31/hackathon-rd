@@ -424,7 +424,7 @@ exports.generatePost = async (req, res, next) => {
     if (normPlatform === 'x') normPlatform = 'twitter';
 
     const ALLOWED_LANGUAGES = ['english', 'hindi', 'hindi-in-english', 'hinglish'];
-    const ALLOWED_TONES     = ['energetic', 'professional', 'casual', 'witty'];
+    const ALLOWED_TONES     = ['energetic', 'professional', 'casual', 'witty', 'friendly'];
     const ALLOWED_PLATFORMS = ['instagram', 'linkedin', 'twitter', 'facebook', 'youtube'];
 
     if (!ALLOWED_LANGUAGES.includes(normLanguage)) {
